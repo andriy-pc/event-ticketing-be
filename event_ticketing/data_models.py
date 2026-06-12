@@ -41,3 +41,20 @@ class EventListResponse(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     events: list[EventResponse]
+
+
+class BookingCreateRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    user_id: str = Field(min_length=1)
+
+
+class BookingResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    id: str
+    event_id: str
+    user_id: str
+    status: str
+    expires_at: datetime
+    created_at: datetime

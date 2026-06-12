@@ -19,7 +19,9 @@ db_connector = DBConnector()
 @pytest.fixture(autouse=True)
 def override_dependencies():
     app.dependency_overrides[get_event_service] = override_get_event_service
+
     yield
+
     app.dependency_overrides.clear()
 
 

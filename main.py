@@ -6,10 +6,13 @@ from typing import AsyncGenerator
 
 import uvicorn
 from fastapi import FastAPI
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from event_ticketing.db_models import AsyncBase
 from event_ticketing.dependencies import get_db_connector
-from event_ticketing.router import events
+from event_ticketing.exceptions import AppException
+from event_ticketing.router import bookings, events
 
 log_format = "[%(asctime)s]::[%(levelname)s]::%(module)s::%(lineno)d::%(message)s"
 logging.basicConfig(format=log_format, level=INFO, stream=sys.stdout)
@@ -29,6 +32,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(lifespan=lifespan)
 
 app.include_router(events.router)
+app.include_router(bookings.router)
+
+
+@app.exception_handler(AppException)
+async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8080, log_config=None)
