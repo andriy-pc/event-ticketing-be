@@ -1,0 +1,62 @@
+[project]
+name = "ticket-booking"
+version = "0.1.0"
+description = "Ticket Booking FastAPI Backend"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.136.3",
+    "uvicorn>=0.49.0",
+    "sqlalchemy[asyncio]>=2.0.50",
+    "aiosqlite>=0.22.1",
+    "pydantic-settings>=2.14.1",
+]
+
+[dependency-groups]
+format = [
+    "ruff>=0.15.17",
+    "mypy>=2.1.0"
+]
+test = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=0.26.0",
+    "httpx>=0.28.1",
+]
+
+[tool.setuptools]
+py-modules = []
+
+[tool.mypy]
+plugins = [
+    "pydantic.mypy"
+]
+python_version = "3.13"
+strict = true
+ignore_missing_imports = true
+exclude = [
+    "^tests/",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+exclude = ["dev", "cli_scripts"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+"agent_app/modal_views.py" = ["E501"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes (unused imports, undefined names)
+    "I",   # isort (import sorting)
+    "B",   # flake8-bugbear (likely bugs)
+    "SIM", # flake8-simplify
+]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_requried_dynamic_aliases = true
+warn_untyped_fields = true
