@@ -1,0 +1,45 @@
+import logging
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+
+logger = logging.getLogger(__name__)
+
+
+class DBConnector:
+    def __init__(self) -> None:
+        self._async_engine: AsyncEngine = None  # type: ignore
+        self._async_session: "async_sessionmaker[AsyncSession]" = None  # type: ignore
+
+    @asynccontextmanager
+    async def generate_engine(self, orm_base: DeclarativeBase) -> AsyncGenerator[None, None]:
+
+        logger.info("creating async engine")
+        self._async_engine = create_async_engine(
+            "sqlite+aiosqlite:///:memory:",
+            echo=False,
+        )
+        async with self._async_engine.begin() as conn:
+            await conn.run_sync(orm_base.metadata.create_all)
+        self._async_session = async_sessionmaker(self._async_engine)
+        try:
+            yield
+        finally:
+            logger.info("disposing async engine")
+            await self._async_engine.dispose()
+
+    @asynccontextmanager
+    async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
+
+        session = self._async_session()
+        try:
+            yield session
+        finally:
+            await session.close()

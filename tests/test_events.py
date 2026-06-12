@@ -1,0 +1,107 @@
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from starlette.testclient import TestClient
+
+from event_ticketing.data_models import EventCreateRequest
+from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db_models import AsyncBase, Event
+from event_ticketing.dependencies import get_event_service
+from event_ticketing.service.event_service import EventService
+from main import app
+
+client = TestClient(app=app)
+
+db_connector = DBConnector()
+
+
+@pytest.fixture(autouse=True)
+def override_dependencies():
+    app.dependency_overrides[get_event_service] = override_get_event_service
+    yield
+    app.dependency_overrides.clear()
+
+
+async def override_get_event_service() -> EventService:
+    return EventService(db_connector)
+
+
+@pytest.fixture
+def create_event_request() -> EventCreateRequest:
+    return EventCreateRequest(
+        title="Concert",
+        date=datetime.now() + timedelta(days=30),
+        total_tickets=100,
+        ticket_price=Decimal(50.00),
+    )
+
+
+async def test_create_event():
+    # ARRANGE
+    create_event_request = {
+        "title": "Concert",
+        "date": (datetime.now() + timedelta(days=30)).isoformat(),
+        "total_tickets": 100,
+        "ticket_price": "50.00",
+    }
+
+    # ACT
+    async with db_connector.generate_engine(AsyncBase):
+        response = client.post("/events", json=create_event_request)
+
+        response.json()
+
+    # ASSERT
+    assert response.status_code == 201
+    data = response.json()
+    assert data["title"] == "Concert"
+    assert data["totalTickets"] == 100
+    assert data["availableTickets"] == 100
+    assert data["id"]
+
+
+async def test_list_events():
+    # ARRANGE
+
+    async with db_connector.generate_engine(AsyncBase):
+        async with db_connector.get_session() as session, session.begin():
+            session.add(
+                Event(
+                    title="Concert",
+                    date=datetime.now() + timedelta(days=30),
+                    total_tickets=100,
+                    available_tickets=100,
+                    ticket_price=Decimal(50.00),
+                )
+            )
+
+        # ACT
+        response = client.get("/events")
+
+    # ASSERT
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["events"]) == 1
+    assert data["events"][0]["title"] == "Concert"
+
+
+async def test_create_event_validation_error():
+    # ACT
+    response = client.post(
+        "/events",
+        json={"title": "", "date": "2030-12-01T20:00:00", "total_tickets": 0, "ticket_price": "0"},
+    )
+
+    # ASSERT
+    assert response.status_code == 422
+
+
+async def test_create_event_past_date_rejected():
+    # ACT
+    response = client.post(
+        "/events",
+        json={"title": "Past Event", "date": "2020-01-01T00:00:00", "total_tickets": 10, "ticket_price": "10.00"},
+    )
+    # ASSERT
+    assert response.status_code == 422

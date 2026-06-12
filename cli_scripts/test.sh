@@ -18,10 +18,6 @@ cd "$script_dir/.." && \
   --cov="$script_dir/../." \
   --cov-config="$script_dir/../pyproject.toml"
 
-echo -e "\nXML coverage report"
-cd "$script_dir/.." && \
-  coverage xml
-
 echo -e "\nHTML coverage report"
 cd "$script_dir/.." && \
   coverage html
