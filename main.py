@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -12,6 +13,7 @@ from starlette.responses import JSONResponse
 from event_ticketing.db_models import AsyncBase
 from event_ticketing.dependencies import get_db_connector
 from event_ticketing.exceptions import AppException
+from event_ticketing.job.hold_expiration import hold_expiration_loop
 from event_ticketing.router import bookings, events
 
 log_format = "[%(asctime)s]::[%(levelname)s]::%(module)s::%(lineno)d::%(message)s"
@@ -24,7 +26,16 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     async with get_db_connector().generate_engine(AsyncBase):  # type: ignore
         logger.info("App started: DB engine created, watchdog started")
+
+        task = asyncio.create_task(hold_expiration_loop())
         yield
+
+        try:
+            task.cancel()
+            await task
+        except asyncio.CancelledError:
+            pass
+        logger.info("Background tasks have been stopped.")
 
     logger.info("App shut down — DB engine disposed")
 

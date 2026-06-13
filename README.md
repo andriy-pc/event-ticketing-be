@@ -1,1 +1,62 @@
-# Event ticketing BE
+# Event Ticketing BE
+
+A ticket booking API built with FastAPI and SQLite (async via aiosqlite). 
+Handles concurrent bookings, idempotent payments, and automatic hold expiration.
+
+## Running the Application
+
+### With Docker Compose
+
+```bash
+docker-compose up --build
+```
+
+The API will be available at `http://localhost:8080`.
+
+### Locally
+
+```bash
+uv venv && source .venv/bin/activate
+make install
+make run
+```
+
+## Running Tests
+
+```bash
+make test
+```
+
+## Architecture
+
+```
+Request → Router → Service → Repository → SQLite
+```
+
+The project follows a layered architecture:
+
+- **Routers** (`event_ticketing/router/`) — FastAPI endpoint definitions. No business logic.
+- **Services** (`event_ticketing/service/`) — Business logic, transaction boundaries, validation rules.
+- **Repositories** (`event_ticketing/repository/`) — Data access via SQLAlchemy.
+- **DB layer** (`event_ticketing/db/`) — Engine and session management.
+
+### Concurrency
+
+Overbooking is prevented at the database level with an atomic SQL statement:
+
+```sql
+UPDATE event SET available_tickets = available_tickets - 1
+WHERE id = :event_id AND available_tickets > 0
+```
+
+If `available_tickets` is already 0, the `WHERE` clause fails, `rowcount` returns 0, and the service raises a `409 Conflict`. No application-level locks are needed — SQLite's file-level write lock serializes concurrent writes.
+
+WAL journal mode and `busy_timeout=30000` are configured so concurrent readers don't block writers, and writers wait (up to 30s) instead of failing immediately on lock contention.
+
+### Idempotency
+
+The `POST /bookings/{booking_id}/pay` endpoint requires an `Idempotency-Key` header. Before processing payment, the service checks if a record with that key already exists. If it does, the stored response is replayed (including the original status code). If two concurrent requests arrive with the same key, a `UNIQUE` constraint on the idempotency table ensures only one succeeds — the other catches the `IntegrityError`, rolls back, and replays the stored result.
+
+### Hold Expiration
+
+A background asyncio loop runs every 60 seconds, finds all `HELD` bookings past their expiration timestamp, sets them to `CANCELED`, and increments available tickets back on the event.

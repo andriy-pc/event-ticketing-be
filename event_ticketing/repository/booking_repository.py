@@ -21,7 +21,7 @@ class BookingRepository:
             update(Booking).where(Booking.id == booking_id).values(status=status, updated_at=datetime.now(timezone.utc))
         )
 
-    async def get_expired_holds(self, session: AsyncSession, now: datetime) -> list[Booking]:
+    async def get_expired_holds(self, session: AsyncSession) -> list[Booking]:
         result = await session.execute(
             select(Booking).where(Booking.status == "HELD", Booking.expires_at < datetime.now(timezone.utc))
         )
