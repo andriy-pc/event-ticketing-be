@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from event_ticketing.data_models import BookingCreateRequest
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import Booking
 from event_ticketing.exceptions import ConflictException, NotFoundException
 from event_ticketing.repository.booking.base_booking_repository import BaseBookingRepository
@@ -12,7 +12,7 @@ HODL_DURATION_MINUTES = 15
 
 class BookingService:
     def __init__(
-        self, db_connector: DBConnector, event_repo: BaseEventRepository, booking_repo: BaseBookingRepository
+        self, db_connector: SQLiteDBConnector, event_repo: BaseEventRepository, booking_repo: BaseBookingRepository
     ) -> None:
         self.db_connector = db_connector
         self.event_repo = event_repo

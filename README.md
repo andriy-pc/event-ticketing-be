@@ -27,18 +27,33 @@ make run
 make test
 ```
 
+To run a specific test file:
+
+```bash
+pytest tests/test_concurrency.py -svv
+```
+
 ## Architecture
-
-```
-Request → Router → Service → Repository → SQLite
-```
-
 The project follows a layered architecture:
+```
+Request → Router → Service → Repository (abstract) → SQLite
+```
 
 - **Routers** (`event_ticketing/router/`) — FastAPI endpoint definitions. No business logic.
 - **Services** (`event_ticketing/service/`) — Business logic, transaction boundaries, validation rules.
-- **Repositories** (`event_ticketing/repository/`) — Data access via SQLAlchemy.
+- **Repositories** (`event_ticketing/repository/`) — Data access via SQLAlchemy, split into abstract base classes and SQLite-specific implementations.
 - **DB layer** (`event_ticketing/db/`) — Engine and session management.
+- **Dependencies** (`event_ticketing/dependencies.py`) — FastAPI `Depends()` wiring that composes the object graph.
+
+### Why This Structure
+
+**Abstract repositories** — Each repository has a base class (e.g., `BaseEventRepository`) that defines the contract, and a concrete implementation (e.g., `SQLiteEventRepository`) with database-specific logic. The SQLite implementation uses atomic `UPDATE ... WHERE` for concurrency control. Migrating to PostgreSQL means creating a `PostgresEventRepository` with `SELECT ... FOR UPDATE` and swapping a single line in `dependencies.py` — no service or router changes required.
+
+**FastAPI Depends() DI** — Services receive their repositories and DB connector through constructor injection, wired via FastAPI's dependency injection system. 
+This gives us:
+- Testability
+- Loose coupling
+- Composability
 
 ### Concurrency
 

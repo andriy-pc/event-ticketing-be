@@ -2,13 +2,13 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import AsyncBase, Booking, Event
 from event_ticketing.job.hold_expiration import find_end_cancel
 from event_ticketing.repository.booking.booking_repository import SQLiteBookingRepository
 from event_ticketing.repository.event.event_repository import SQLiteEventRepository
 
-db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
+db_connector = SQLiteDBConnector("sqlite+aiosqlite:///:memory:")
 
 
 async def _create_event(available_tickets: int = 10) -> Event:

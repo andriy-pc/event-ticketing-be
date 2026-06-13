@@ -5,7 +5,7 @@ from http import HTTPStatus
 from sqlalchemy.exc import IntegrityError
 
 from event_ticketing.data_models import PaymentResponse
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import IdempotencyRecord
 from event_ticketing.exceptions import ConflictException, GoneException, NotFoundException
 from event_ticketing.repository.booking.base_booking_repository import BaseBookingRepository
@@ -15,7 +15,7 @@ from event_ticketing.repository.idempotency.base_idempotency_repository import B
 class PaymentService:
     def __init__(
         self,
-        db_connector: DBConnector,
+        db_connector: SQLiteDBConnector,
         booking_repo: BaseBookingRepository,
         idempotency_repo: BaseIdempotencyRepository,
     ) -> None:

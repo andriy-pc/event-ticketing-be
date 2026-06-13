@@ -1,5 +1,5 @@
 from event_ticketing.data_models import EventCreateRequest
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import Event
 from event_ticketing.repository.event.base_event_repository import BaseEventRepository
 
@@ -7,7 +7,7 @@ from event_ticketing.repository.event.base_event_repository import BaseEventRepo
 class EventService:
     def __init__(
         self,
-        db_connector: DBConnector,
+        db_connector: SQLiteDBConnector,
         event_repo: BaseEventRepository,
     ) -> None:
         self.db_connector = db_connector

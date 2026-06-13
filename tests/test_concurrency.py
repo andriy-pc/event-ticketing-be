@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import AsyncBase
 from event_ticketing.dependencies import (
     get_booking_repository,
@@ -18,7 +18,7 @@ from event_ticketing.service.event_service import EventService
 from event_ticketing.service.payment_service import PaymentService
 from main import app
 
-db_connector = DBConnector("sqlite+aiosqlite:///./test_concurrency.db")
+db_connector = SQLiteDBConnector("sqlite+aiosqlite:///./test_concurrency.db")
 
 
 async def override_get_event_service() -> EventService:

@@ -14,7 +14,7 @@ from sqlalchemy.orm import DeclarativeBase
 logger = logging.getLogger(__name__)
 
 
-class DBConnector:
+class SQLiteDBConnector:
     def __init__(self, db_url: str) -> None:
         self._async_engine: AsyncEngine = None  # type: ignore
         self._async_session: "async_sessionmaker[AsyncSession]" = None  # type: ignore

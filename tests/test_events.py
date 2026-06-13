@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from starlette.testclient import TestClient
 
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import AsyncBase, Event
 from event_ticketing.dependencies import (
     get_booking_repository,
@@ -18,7 +18,7 @@ from main import app
 
 client = TestClient(app=app)
 
-db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
+db_connector = SQLiteDBConnector("sqlite+aiosqlite:///:memory:")
 
 
 async def override_get_event_service() -> EventService:

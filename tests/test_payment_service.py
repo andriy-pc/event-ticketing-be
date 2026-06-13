@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from starlette.testclient import TestClient
 
-from event_ticketing.db.db_connector import DBConnector
+from event_ticketing.db.db_connector import SQLiteDBConnector
 from event_ticketing.db_models import AsyncBase, Booking, Event, IdempotencyRecord
 from event_ticketing.dependencies import get_booking_repository, get_idempotency_repository, get_payment_service
 from event_ticketing.exceptions import ConflictException, GoneException, NotFoundException
@@ -17,7 +17,7 @@ from main import app
 
 client = TestClient(app=app)
 
-db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
+db_connector = SQLiteDBConnector("sqlite+aiosqlite:///:memory:")
 
 
 def _instantiate_payment_service() -> PaymentService:
