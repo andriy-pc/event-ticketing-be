@@ -58,3 +58,13 @@ class BookingResponse(BaseModel):
     status: str
     expires_at: datetime
     created_at: datetime
+
+
+class PaymentRequest(BaseModel):
+    card_token: str = Field(min_length=1)
+
+
+class PaymentResponse(BaseModel):
+    booking_id: str
+    status: str
+    message: str

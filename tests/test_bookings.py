@@ -1,14 +1,13 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from starlette.testclient import TestClient
 
 from event_ticketing.db.db_connector import DBConnector
-from event_ticketing.db_models import AsyncBase, Event
-from event_ticketing.dependencies import get_booking_service, get_event_service
-from event_ticketing.service.booking_service import BookingService
-from event_ticketing.service.event_service import EventService
+from event_ticketing.db_models import AsyncBase, Booking, Event
+from event_ticketing.dependencies import get_payment_service
+from event_ticketing.service.payment_service import PaymentService
 from main import app
 
 client = TestClient(app=app)
@@ -16,77 +15,117 @@ client = TestClient(app=app)
 db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
 
 
+async def override_get_payment_service() -> PaymentService:
+    return PaymentService(db_connector)
+
+
 @pytest.fixture(autouse=True)
 def override_dependencies():
-    app.dependency_overrides[get_event_service] = override_get_event_service
-    app.dependency_overrides[get_booking_service] = override_get_booking_service
-
+    app.dependency_overrides[get_payment_service] = override_get_payment_service
     yield
-
     app.dependency_overrides.clear()
 
 
-async def override_get_event_service() -> EventService:
-    return EventService(db_connector)
+async def _create_event() -> Event:
+    event = Event(
+        title="Show",
+        date=datetime.now(timezone.utc) + timedelta(days=10),
+        total_tickets=10,
+        available_tickets=10,
+        ticket_price=Decimal(25.00),
+    )
+    async with db_connector.get_session() as session, session.begin():
+        session.add(event)
+        await session.flush()
+        session.expunge(event)
+        return event
 
 
-async def override_get_booking_service() -> BookingService:
-    return BookingService(db_connector)
+async def _create_booking(
+    event_id: str, expires_at: datetime = datetime.now(timezone.utc) + timedelta(minutes=15)
+) -> Booking:
+    booking = Booking(
+        event_id=event_id,
+        user_id="user_id",
+        status="HELD",
+        expires_at=expires_at,
+    )
+    async with db_connector.get_session() as session, session.begin():
+        session.add(booking)
+        await session.flush()
+        session.expunge(booking)
+    return booking
 
 
-async def test_book_ticket():
-    # ARRANGE
-
-    async with db_connector.generate_engine(AsyncBase):
-        async with db_connector.get_session() as session, session.begin():
-            event = Event(
-                title="Concert",
-                date=datetime.now() + timedelta(days=30),
-                total_tickets=100,
-                available_tickets=100,
-                ticket_price=Decimal(50.00),
-            )
-            session.add(event)
-            await session.flush()
-            session.expunge(event)
-
-        # ACT
-        response = client.post(f"/events/{event.id}/book", json={"user_id": "user1"})
-
-    # ASSERT
-    assert response.status_code == 201
-    data = response.json()
-    assert data["status"] == "HELD"
-    assert data["eventId"] == event.id
-
-
-async def test_sold_out():
+async def test_pay_booking():
     # ARRANGE
     async with db_connector.generate_engine(AsyncBase):
-        async with db_connector.get_session() as session, session.begin():
-            event = Event(
-                title="Concert",
-                date=datetime.now() + timedelta(days=30),
-                total_tickets=100,
-                available_tickets=1,
-                ticket_price=Decimal(50.00),
-            )
-            session.add(event)
-            await session.flush()
-            session.expunge(event)
+        event = await _create_event()
+        booking = await _create_booking(event.id)
+        # ACT
+        response = client.post(
+            f"/bookings/{booking.id}/pay",
+            json={"card_token": "tok_123"},
+            headers={"Idempotency-Key": "key-1"},
+        )
+
+        # ASSERT
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "PAID"
+        assert data["message"] == "Payment successful"
+
+
+async def test_idempotency_replay():
+    # ARRANGE
+    async with db_connector.generate_engine(AsyncBase):
+        event = await _create_event()
+        booking = await _create_booking(event.id)
+        headers = {"Idempotency-Key": "key-replay"}
 
         # ACT
-        client.post(f"/events/{event.id}/book", json={"user_id": "user1"})
-        response = client.post(f"/events/{event.id}/book", json={"user_id": "user2"})
+        _ = client.post(
+            f"/bookings/{booking.id}/pay",
+            json={"card_token": "tok_123"},
+            headers=headers,
+        )
+
+        response = client.post(
+            f"/bookings/{booking.id}/pay",
+            json={"card_token": "tok_123"},
+            headers=headers,
+        )
 
     # ASSERT
-    assert response.status_code == 409
+    assert response.status_code == 200
+    assert response.json()["status"] == "PAID"
 
 
-async def test_event_not_found():
-    # ACT
+async def test_expired_booking():
+    # ARRANGE
     async with db_connector.generate_engine(AsyncBase):
-        response = client.post("/events/nonexistent/book", json={"user_id": "user1"})
+        event = await _create_event()
+        booking = await _create_booking(event.id, datetime.now(timezone.utc) - timedelta(minutes=15))
+
+        # ACT
+        response = client.post(
+            f"/bookings/{booking.id}/pay",
+            json={"card_token": "tok_123"},
+            headers={"Idempotency-Key": "key-expired"},
+        )
 
     # ASSERT
-    assert response.status_code == 404
+    assert response.status_code == 410
+
+
+async def test_pay_missing_idempotency_key():
+    # ARRANGE
+    async with db_connector.generate_engine(AsyncBase):
+        event = await _create_event()
+        booking = await _create_booking(event.id)
+
+        # ACT
+        response = client.post(f"/bookings/{booking.id}/pay", json={"card_token": "tok_123"})
+
+    # ASSERT
+    assert response.status_code == 422

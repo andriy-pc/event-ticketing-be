@@ -122,3 +122,4 @@ dist/*
 cli_scripts/output/*
 
 *.pem
+/data/tickets.db

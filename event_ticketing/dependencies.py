@@ -1,12 +1,14 @@
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.service.booking_service import BookingService
 from event_ticketing.service.event_service import EventService
+from event_ticketing.service.payment_service import PaymentService
 from event_ticketing.settings import Settings
 
 _settings: Settings | None = None
 _db_connector: DBConnector | None = None
 _event_service: EventService | None = None
 _booking_service: BookingService | None = None
+_payment_service: PaymentService | None = None
 
 
 def get_settings() -> Settings:
@@ -35,3 +37,10 @@ def get_booking_service() -> BookingService:
     if _booking_service is None:
         _booking_service = BookingService(get_db_connector())
     return _booking_service
+
+
+def get_payment_service() -> PaymentService:
+    global _payment_service
+    if _payment_service is None:
+        _payment_service = PaymentService(get_db_connector())
+    return _payment_service
