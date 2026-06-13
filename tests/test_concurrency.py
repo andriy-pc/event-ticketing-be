@@ -49,7 +49,7 @@ async def concurrent_setup():
 async def test_concurrent_bookings_no_overbooking(concurrent_setup):
     # ARRANGE
     client = concurrent_setup
-    async with db_connector.generate_engine(AsyncBase):
+    async with db_connector.generate_engine(AsyncBase, drop_existing=True):
         resp = await client.post(
             "/events",
             json={"title": "Limited", "date": "2030-12-01T20:00:00", "total_tickets": 1, "ticket_price": "10.00"},
@@ -69,7 +69,7 @@ async def test_concurrent_bookings_no_overbooking(concurrent_setup):
 async def test_concurrent_duplicate_payments(concurrent_setup):
     # ARRANGE
     client = concurrent_setup
-    async with db_connector.generate_engine(AsyncBase):
+    async with db_connector.generate_engine(AsyncBase, drop_existing=True):
         resp = await client.post(
             "/events",
             json={"title": "Dup Test", "date": "2030-12-01T20:00:00", "total_tickets": 10, "ticket_price": "10.00"},

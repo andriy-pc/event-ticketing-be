@@ -21,7 +21,9 @@ class SQLiteDBConnector:
         self.db_url = db_url
 
     @asynccontextmanager
-    async def generate_engine(self, orm_base: DeclarativeBase) -> AsyncGenerator[None, None]:
+    async def generate_engine(
+        self, orm_base: DeclarativeBase, drop_existing: bool = False
+    ) -> AsyncGenerator[None, None]:
 
         logger.info("creating async engine")
         self._async_engine = create_async_engine(
@@ -38,6 +40,8 @@ class SQLiteDBConnector:
             cursor.close()
 
         async with self._async_engine.begin() as conn:
+            if drop_existing:
+                await conn.run_sync(orm_base.metadata.drop_all)
             await conn.run_sync(orm_base.metadata.create_all)
         self._async_session = async_sessionmaker(self._async_engine)
         try:
