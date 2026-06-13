@@ -7,9 +7,8 @@ if [ -e "$script_dir/../.venv/bin/activate" ]; then
   source "$script_dir/../.venv/bin/activate"
 fi
 
-ruff format --check \
+ruff format \
   "$script_dir/.."
-
 
 ruff check --fix \
   ${unsafe_fixes+--unsafe-fixes} \

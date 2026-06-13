@@ -14,16 +14,17 @@ logger = logging.getLogger(__name__)
 
 
 class DBConnector:
-    def __init__(self) -> None:
+    def __init__(self, db_url: str) -> None:
         self._async_engine: AsyncEngine = None  # type: ignore
         self._async_session: "async_sessionmaker[AsyncSession]" = None  # type: ignore
+        self.db_url = db_url
 
     @asynccontextmanager
     async def generate_engine(self, orm_base: DeclarativeBase) -> AsyncGenerator[None, None]:
 
         logger.info("creating async engine")
         self._async_engine = create_async_engine(
-            "sqlite+aiosqlite:///:memory:",
+            self.db_url,
             echo=False,
         )
         async with self._async_engine.begin() as conn:

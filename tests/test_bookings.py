@@ -13,7 +13,7 @@ from main import app
 
 client = TestClient(app=app)
 
-db_connector = DBConnector()
+db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
 
 
 @pytest.fixture(autouse=True)
