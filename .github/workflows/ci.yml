@@ -1,0 +1,19 @@
+name: CI
+
+on: [push]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - run: uv venv && uv sync --all-groups
+
+      - name: Lint & type-check
+        run: ./cli_scripts/lint.sh
+
+      - name: Test
+        run: ./cli_scripts/test.sh

@@ -6,7 +6,7 @@ from starlette.testclient import TestClient
 
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import AsyncBase, Booking, Event
-from event_ticketing.dependencies import get_payment_service
+from event_ticketing.dependencies import get_booking_repository, get_idempotency_repository, get_payment_service
 from event_ticketing.service.payment_service import PaymentService
 from main import app
 
@@ -16,7 +16,7 @@ db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
 
 
 async def override_get_payment_service() -> PaymentService:
-    return PaymentService(db_connector)
+    return PaymentService(db_connector, get_booking_repository(), get_idempotency_repository())
 
 
 @pytest.fixture(autouse=True)

@@ -5,7 +5,14 @@ from httpx import ASGITransport, AsyncClient
 
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import AsyncBase
-from event_ticketing.dependencies import get_booking_service, get_event_service, get_payment_service
+from event_ticketing.dependencies import (
+    get_booking_repository,
+    get_booking_service,
+    get_event_repository,
+    get_event_service,
+    get_idempotency_repository,
+    get_payment_service,
+)
 from event_ticketing.service.booking_service import BookingService
 from event_ticketing.service.event_service import EventService
 from event_ticketing.service.payment_service import PaymentService
@@ -15,15 +22,15 @@ db_connector = DBConnector("sqlite+aiosqlite:///./test_concurrency.db")
 
 
 async def override_get_event_service() -> EventService:
-    return EventService(db_connector)
+    return EventService(db_connector, get_event_repository())
 
 
 async def override_get_booking_service() -> BookingService:
-    return BookingService(db_connector)
+    return BookingService(db_connector, get_event_repository(), get_booking_repository())
 
 
 async def override_get_payment_service() -> PaymentService:
-    return PaymentService(db_connector)
+    return PaymentService(db_connector, get_booking_repository(), get_idempotency_repository())
 
 
 @pytest.fixture

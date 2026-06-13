@@ -8,15 +8,20 @@ from event_ticketing.data_models import PaymentResponse
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import IdempotencyRecord
 from event_ticketing.exceptions import ConflictException, GoneException, NotFoundException
-from event_ticketing.repository.booking_repository import BookingRepository
-from event_ticketing.repository.idempotency_repository import IdempotencyRepository
+from event_ticketing.repository.booking.base_booking_repository import BaseBookingRepository
+from event_ticketing.repository.idempotency.base_idempotency_repository import BaseIdempotencyRepository
 
 
 class PaymentService:
-    def __init__(self, db_connector: DBConnector) -> None:
+    def __init__(
+        self,
+        db_connector: DBConnector,
+        booking_repo: BaseBookingRepository,
+        idempotency_repo: BaseIdempotencyRepository,
+    ) -> None:
         self.db_connector = db_connector
-        self.booking_repo = BookingRepository()
-        self.idempotency_repo = IdempotencyRepository()
+        self.booking_repo = booking_repo
+        self.idempotency_repo = idempotency_repo
 
     async def process_payment(self, booking_id: str, idempotency_key: str) -> tuple[int, PaymentResponse]:
 

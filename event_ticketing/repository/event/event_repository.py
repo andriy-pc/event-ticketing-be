@@ -1,23 +1,11 @@
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from event_ticketing.db_models import Event
+from event_ticketing.repository.event.base_event_repository import BaseEventRepository
 
 
-class EventRepository:
-    async def create(self, session: AsyncSession, event: Event) -> Event:
-        session.add(event)
-        await session.flush()
-        session.expunge(event)
-        return event
-
-    async def list_all(self, session: AsyncSession) -> list[Event]:
-        result = await session.execute(select(Event))
-        return list(result.scalars().all())
-
-    async def get_by_id(self, session: AsyncSession, event_id: str) -> Event | None:
-        return await session.get(Event, event_id)
-
+class SQLiteEventRepository(BaseEventRepository):
     async def decrement_tickets(self, session: AsyncSession, event_id: str) -> bool:
         result = await session.execute(
             update(Event)

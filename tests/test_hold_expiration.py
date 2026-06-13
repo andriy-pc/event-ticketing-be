@@ -5,8 +5,8 @@ from unittest.mock import patch
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import AsyncBase, Booking, Event
 from event_ticketing.job.hold_expiration import find_end_cancel
-from event_ticketing.repository.booking_repository import BookingRepository
-from event_ticketing.repository.event_repository import EventRepository
+from event_ticketing.repository.booking.booking_repository import SQLiteBookingRepository
+from event_ticketing.repository.event.event_repository import SQLiteEventRepository
 
 db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
 
@@ -44,8 +44,8 @@ async def _create_booking(
 
 async def test_hold_expiration_cancels_expired_booking():
     # ARRANGE
-    booking_repo = BookingRepository()
-    event_repo = EventRepository()
+    booking_repo = SQLiteBookingRepository()
+    event_repo = SQLiteEventRepository()
 
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event(available_tickets=9)

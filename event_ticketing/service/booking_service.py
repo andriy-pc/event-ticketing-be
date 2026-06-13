@@ -4,17 +4,19 @@ from event_ticketing.data_models import BookingCreateRequest
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import Booking
 from event_ticketing.exceptions import ConflictException, NotFoundException
-from event_ticketing.repository.booking_repository import BookingRepository
-from event_ticketing.repository.event_repository import EventRepository
+from event_ticketing.repository.booking.base_booking_repository import BaseBookingRepository
+from event_ticketing.repository.event.base_event_repository import BaseEventRepository
 
 HODL_DURATION_MINUTES = 15
 
 
 class BookingService:
-    def __init__(self, db_connector: DBConnector) -> None:
+    def __init__(
+        self, db_connector: DBConnector, event_repo: BaseEventRepository, booking_repo: BaseBookingRepository
+    ) -> None:
         self.db_connector = db_connector
-        self.event_repo = EventRepository()
-        self.booking_repo = BookingRepository()
+        self.event_repo = event_repo
+        self.booking_repo = booking_repo
 
     async def create_booking(self, event_id: str, data: BookingCreateRequest) -> Booking:
         async with self.db_connector.get_session() as session, session.begin():
@@ -36,6 +38,4 @@ class BookingService:
             if not success:
                 raise ConflictException(f"No tickets available for event: {event.title}")
 
-            booking = await self.booking_repo.create(session, booking)
-
-        return booking
+            return await self.booking_repo.create(session, booking)

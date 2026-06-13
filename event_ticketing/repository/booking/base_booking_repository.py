@@ -1,3 +1,4 @@
+import abc
 from datetime import datetime, timezone
 
 from sqlalchemy import select, update
@@ -6,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from event_ticketing.db_models import Booking
 
 
-class BookingRepository:
+class BaseBookingRepository(abc.ABC):
     async def create(self, session: AsyncSession, booking: Booking) -> Booking:
         session.add(booking)
         await session.flush()
@@ -25,4 +26,5 @@ class BookingRepository:
         result = await session.execute(
             select(Booking).where(Booking.status == "HELD", Booking.expires_at < datetime.now(timezone.utc))
         )
-        return list(result.scalars().all())
+        bookings: list[Booking] = list(result.scalars().all())
+        return bookings

@@ -10,7 +10,7 @@ from starlette.testclient import TestClient
 
 from event_ticketing.db.db_connector import DBConnector
 from event_ticketing.db_models import AsyncBase, Booking, Event, IdempotencyRecord
-from event_ticketing.dependencies import get_payment_service
+from event_ticketing.dependencies import get_booking_repository, get_idempotency_repository, get_payment_service
 from event_ticketing.exceptions import ConflictException, GoneException, NotFoundException
 from event_ticketing.service.payment_service import PaymentService
 from main import app
@@ -20,8 +20,12 @@ client = TestClient(app=app)
 db_connector = DBConnector("sqlite+aiosqlite:///:memory:")
 
 
+def _instantiate_payment_service() -> PaymentService:
+    return PaymentService(db_connector, get_booking_repository(), get_idempotency_repository())
+
+
 async def override_get_payment_service() -> PaymentService:
-    return PaymentService(db_connector)
+    return _instantiate_payment_service()
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +66,7 @@ async def _create_booking(event_id: str, status: str = "HELD", expires_at: datet
 
 async def test_payment_service_success():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id)
@@ -78,7 +82,7 @@ async def test_payment_service_success():
 
 async def test_payment_service_idempotency_replay():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id)
@@ -94,7 +98,7 @@ async def test_payment_service_idempotency_replay():
 
 async def test_payment_service_booking_not_found():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         # ACT / ASSERT
         with pytest.raises(NotFoundException):
@@ -103,7 +107,7 @@ async def test_payment_service_booking_not_found():
 
 async def test_payment_service_already_paid():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id, status="PAID")
@@ -115,7 +119,7 @@ async def test_payment_service_already_paid():
 
 async def test_payment_service_canceled():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id, status="CANCELED")
@@ -127,7 +131,7 @@ async def test_payment_service_canceled():
 
 async def test_payment_service_expired():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id, expires_at=datetime.now(timezone.utc) - timedelta(minutes=15))
@@ -139,7 +143,7 @@ async def test_payment_service_expired():
 
 async def test_payment_service_integrity_error_fallback():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
 
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
@@ -165,7 +169,7 @@ async def test_payment_service_integrity_error_fallback():
 
 async def test_payment_service_integrity_error_with_existing():
     # ARRANGE
-    svc = PaymentService(db_connector)
+    svc = _instantiate_payment_service()
     async with db_connector.generate_engine(AsyncBase):
         event = await _create_event()
         booking = await _create_booking(event.id)
